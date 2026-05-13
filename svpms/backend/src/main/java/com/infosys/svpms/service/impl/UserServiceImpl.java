@@ -87,9 +87,14 @@ public class UserServiceImpl implements UserService {
     }
 
     private UserResponse toResponse(User u) {
+        String effectiveRole = (u.getCustomRoleName() != null && !u.getCustomRoleName().isBlank())
+            ? u.getCustomRoleName()
+            : (u.getRole() != null ? u.getRole().name() : "");
         return UserResponse.builder()
             .id(u.getId()).name(u.getName()).email(u.getEmail())
-            .role(u.getRole()).isActive(u.isActive()).isLocked(u.isLocked())
+            .role(u.getRole()).customRoleName(u.getCustomRoleName())
+            .effectiveRole(effectiveRole)
+            .isActive(u.isActive()).isLocked(u.isLocked())
             .lastLoginAt(u.getLastLoginAt()).createdAt(u.getCreatedAt())
             .build();
     }

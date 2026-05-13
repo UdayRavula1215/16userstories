@@ -108,14 +108,17 @@ public class AuthServiceImpl implements AuthService {
 
         if (userOpt.isPresent()) {
             User u = userOpt.get();
-            claims.put("role", u.getRole().name());
+            // AC #4: Use customRoleName if assigned, otherwise enum role
+            String effectiveRole = (u.getCustomRoleName() != null && !u.getCustomRoleName().isBlank())
+                ? u.getCustomRoleName() : u.getRole().name();
+            claims.put("role", effectiveRole);
             claims.put("actorType", "USER");
             String token = jwtUtil.generateToken(req.getEmail(), claims);
             auditService.log(u.getId(), "USER", u.getName(), "LOGIN", "User", u.getId(), "User logged in from " + ip);
             return LoginResponse.builder()
                 .accessToken(token).tokenType("Bearer")
                 .id(u.getId()).name(u.getName()).email(u.getEmail())
-                .role("USER").roleType(u.getRole().name())
+                .role("USER").roleType(effectiveRole)
                 .build();
         } else {
             Vendor v = vendorOpt.get();

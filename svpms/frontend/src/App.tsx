@@ -31,6 +31,7 @@ import UserManagementPage from "./pages/admin/UserManagementPage";
 import VendorAnalyticsDashboard from "./pages/analytics/VendorAnalyticsDashboard";
 import ComplianceMonitorPage from "./pages/compliance/ComplianceMonitorPage";
 import VendorComplianceUploadPage from "./pages/compliance/VendorComplianceUploadPage";
+import RoleManagementPage from "./pages/admin/RoleManagementPage";
 import CurtainDemoPage from "./pages/demo/CurtainDemoPage";
 import CurtainLoginDemo from "./components/demo/CurtainLoginDemo";
 
@@ -167,6 +168,14 @@ const AppRoutes: React.FC = () => {
           element={
             <Guard roles={["ADMIN"]}>
               <UserManagementPage />
+            </Guard>
+          }
+        />
+        <Route
+          path="roles"
+          element={
+            <Guard roles={["ADMIN"]}>
+              <RoleManagementPage />
             </Guard>
           }
         />

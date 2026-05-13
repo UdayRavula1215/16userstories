@@ -118,6 +118,47 @@ export interface AuditLog {
   oldValue: string; newValue: string; description: string; timestamp: string;
 }
 
+// ── Role & Permission Management (US-RBAC) ────────────────────────────────
+export interface ModulePermission {
+  id?: number;
+  module: string;
+  canCreate: boolean;
+  canRead: boolean;
+  canUpdate: boolean;
+  canDelete: boolean;
+}
+
+export interface Role {
+  id: number;
+  name: string;
+  description: string;
+  isSystem: boolean;
+  isActive: boolean;
+  permissions: ModulePermission[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface RoleAssignmentHistory {
+  id: number;
+  userId: number;
+  userName: string;
+  previousRole: string;
+  newRole: string;
+  actorId: number;
+  actorName: string;
+  reason: string;
+  changedAt: string;
+}
+
+export const SYSTEM_MODULES = [
+  'VENDORS', 'RFQS', 'QUOTATIONS', 'PURCHASE_ORDERS',
+  'USERS', 'AUDIT_LOGS', 'NOTIFICATIONS', 'COMPLIANCE',
+  'ANALYTICS', 'DASHBOARD', 'ROLES',
+] as const;
+
+export type SystemModule = typeof SYSTEM_MODULES[number];
+
 export interface DashboardStats {
   totalVendors: number; pendingVendors: number; approvedVendors: number;
   rejectedVendors: number; suspendedVendors: number;

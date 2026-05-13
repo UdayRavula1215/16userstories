@@ -128,12 +128,27 @@ export const auditAPI = {
     api.post('/audit-logs/retention/run', null, { params: { retentionDays } }),
 };
 
+// ROLES & PERMISSIONS (US-RBAC)
+export const roleAPI = {
+  getAll: () => api.get('/roles'),
+  getById: (id: number) => api.get(`/roles/${id}`),
+  create: (d: any) => api.post('/roles', d),
+  update: (id: number, d: any) => api.put(`/roles/${id}`, d),
+  delete: (id: number, confirmed: boolean) => api.delete(`/roles/${id}?confirmed=${confirmed}`),
+  updateModulePermissions: (id: number, d: any) => api.patch(`/roles/${id}/permissions`, d),
+  assignRole: (userId: number, roleName: string, reason?: string) =>
+    api.patch(`/roles/assign/${userId}`, { roleName, reason }),
+  getAssignmentHistory: () => api.get('/roles/assignment-history'),
+  getUserAssignmentHistory: (userId: number) => api.get(`/roles/assignment-history/user/${userId}`),
+  getMyPermissions: () => api.get('/roles/my-permissions'),
+};
+
 // DASHBOARD
 export const dashboardAPI = {
   getKpis: () => api.get('/dashboard/kpis'),
 };
 
-// VENDOR ANALYTICS (US 10)
+// VENDOR ANALYTICS
 export const vendorAnalyticsAPI = {
   getVendorAnalytics: (vendorId: number, startDate?: string, endDate?: string) =>
     api.get(`/vendor-analytics/${vendorId}`, { params: { startDate, endDate } }),

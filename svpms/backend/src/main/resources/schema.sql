@@ -301,5 +301,98 @@ CREATE INDEX idx_quotation_amount ON quotations(total_amount);
 -- CREATE FULLTEXT INDEX idx_po_search ON purchase_orders(po_number);
 
 -- ============================================================================
--- End of US 12 Optimization Indexes
+-- US-RBAC: Role & Permission Management Tables
+-- ============================================================================
+
+-- AC #1,#9: Custom roles (system roles are seeded and protected)
+CREATE TABLE IF NOT EXISTS custom_roles (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL UNIQUE,
+    description VARCHAR(500),
+    is_system BOOLEAN DEFAULT FALSE,
+    is_active BOOLEAN DEFAULT TRUE,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_role_name (name),
+    INDEX idx_role_system (is_system)
+);
+
+-- AC #2,#3: Module-level CRUD permissions per role
+CREATE TABLE IF NOT EXISTS role_permissions (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    role_id BIGINT NOT NULL,
+    module VARCHAR(100) NOT NULL,
+    can_create BOOLEAN DEFAULT FALSE,
+    can_read BOOLEAN DEFAULT FALSE,
+    can_update BOOLEAN DEFAULT FALSE,
+    can_delete BOOLEAN DEFAULT FALSE,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_role_module (role_id, module),
+    FOREIGN KEY (role_id) REFERENCES custom_roles(id) ON DELETE CASCADE,
+    INDEX idx_rp_role (role_id)
+);
+
+-- AC #10: Role assignment history
+CREATE TABLE IF NOT EXISTS role_assignment_history (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT NOT NULL,
+    user_name VARCHAR(200),
+    previous_role VARCHAR(100),
+    new_role VARCHAR(100) NOT NULL,
+    actor_id BIGINT NOT NULL,
+    actor_name VARCHAR(200),
+    reason VARCHAR(500),
+    changed_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_rah_user (user_id),
+    INDEX idx_rah_actor (actor_id)
+);
+
+-- AC #4: Add custom_role_name column to users for granular role assignment
+ALTER TABLE users ADD COLUMN IF NOT EXISTS custom_role_name VARCHAR(100) NULL;
+
+-- AC #9: Seed default system roles (protected — cannot be deleted)
+INSERT IGNORE INTO custom_roles (name, description, is_system, is_active) VALUES
+('ADMIN',               'Full system administrator with all permissions',          TRUE, TRUE),
+('PROCUREMENT_MANAGER', 'Manages RFQs, quotations, and purchase orders',           TRUE, TRUE),
+('COMPLIANCE_OFFICER',  'Monitors vendor compliance and audit logs',               TRUE, TRUE);
+
+-- AC #2,#3: Seed default permissions for system roles
+-- ADMIN: full CRUD on all modules
+INSERT IGNORE INTO role_permissions (role_id, module, can_create, can_read, can_update, can_delete)
+SELECT r.id, m.module, TRUE, TRUE, TRUE, TRUE
+FROM custom_roles r
+CROSS JOIN (
+    SELECT 'VENDORS' AS module UNION SELECT 'RFQS' UNION SELECT 'QUOTATIONS'
+    UNION SELECT 'PURCHASE_ORDERS' UNION SELECT 'USERS' UNION SELECT 'AUDIT_LOGS'
+    UNION SELECT 'NOTIFICATIONS' UNION SELECT 'COMPLIANCE' UNION SELECT 'ANALYTICS'
+    UNION SELECT 'DASHBOARD' UNION SELECT 'ROLES'
+) m
+WHERE r.name = 'ADMIN';
+
+-- PROCUREMENT_MANAGER: CRUD on RFQs, Quotations, POs; Read on Vendors/Dashboard
+INSERT IGNORE INTO role_permissions (role_id, module, can_create, can_read, can_update, can_delete)
+SELECT r.id, 'RFQS', TRUE, TRUE, TRUE, FALSE FROM custom_roles r WHERE r.name = 'PROCUREMENT_MANAGER';
+INSERT IGNORE INTO role_permissions (role_id, module, can_create, can_read, can_update, can_delete)
+SELECT r.id, 'QUOTATIONS', FALSE, TRUE, TRUE, FALSE FROM custom_roles r WHERE r.name = 'PROCUREMENT_MANAGER';
+INSERT IGNORE INTO role_permissions (role_id, module, can_create, can_read, can_update, can_delete)
+SELECT r.id, 'PURCHASE_ORDERS', TRUE, TRUE, TRUE, FALSE FROM custom_roles r WHERE r.name = 'PROCUREMENT_MANAGER';
+INSERT IGNORE INTO role_permissions (role_id, module, can_create, can_read, can_update, can_delete)
+SELECT r.id, 'VENDORS', FALSE, TRUE, FALSE, FALSE FROM custom_roles r WHERE r.name = 'PROCUREMENT_MANAGER';
+INSERT IGNORE INTO role_permissions (role_id, module, can_create, can_read, can_update, can_delete)
+SELECT r.id, 'DASHBOARD', FALSE, TRUE, FALSE, FALSE FROM custom_roles r WHERE r.name = 'PROCUREMENT_MANAGER';
+INSERT IGNORE INTO role_permissions (role_id, module, can_create, can_read, can_update, can_delete)
+SELECT r.id, 'ANALYTICS', FALSE, TRUE, FALSE, FALSE FROM custom_roles r WHERE r.name = 'PROCUREMENT_MANAGER';
+
+-- COMPLIANCE_OFFICER: Read on Vendors, Compliance, Audit Logs
+INSERT IGNORE INTO role_permissions (role_id, module, can_create, can_read, can_update, can_delete)
+SELECT r.id, 'VENDORS', FALSE, TRUE, FALSE, FALSE FROM custom_roles r WHERE r.name = 'COMPLIANCE_OFFICER';
+INSERT IGNORE INTO role_permissions (role_id, module, can_create, can_read, can_update, can_delete)
+SELECT r.id, 'COMPLIANCE', FALSE, TRUE, FALSE, FALSE FROM custom_roles r WHERE r.name = 'COMPLIANCE_OFFICER';
+INSERT IGNORE INTO role_permissions (role_id, module, can_create, can_read, can_update, can_delete)
+SELECT r.id, 'AUDIT_LOGS', FALSE, TRUE, FALSE, FALSE FROM custom_roles r WHERE r.name = 'COMPLIANCE_OFFICER';
+INSERT IGNORE INTO role_permissions (role_id, module, can_create, can_read, can_update, can_delete)
+SELECT r.id, 'DASHBOARD', FALSE, TRUE, FALSE, FALSE FROM custom_roles r WHERE r.name = 'COMPLIANCE_OFFICER';
+
+-- ============================================================================
+-- End of US-RBAC Tables
 -- ============================================================================

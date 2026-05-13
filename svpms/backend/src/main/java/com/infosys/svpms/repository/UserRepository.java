@@ -19,4 +19,12 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     @Query("SELECT u FROM User u WHERE (:search IS NULL OR LOWER(u.name) LIKE LOWER(CONCAT('%',:search,'%')) OR LOWER(u.email) LIKE LOWER(CONCAT('%',:search,'%'))) AND (:role IS NULL OR u.role = :role)")
     Page<User> searchUsers(@Param("search") String search, @Param("role") User.Role role, Pageable pageable);
+
+    /** AC #5: Count active users assigned a specific role name (enum or custom) */
+    @Query("SELECT COUNT(u) FROM User u WHERE CAST(u.role AS string) = :roleName AND u.isActive = true")
+    long countByRoleName(@Param("roleName") String roleName);
+
+    /** AC #5: Count users with a custom role name */
+    @Query("SELECT COUNT(u) FROM User u WHERE u.customRoleName = :roleName AND u.isActive = true")
+    long countByCustomRoleName(@Param("roleName") String roleName);
 }

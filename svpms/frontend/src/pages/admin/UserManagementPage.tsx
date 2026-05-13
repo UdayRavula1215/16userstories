@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { toast } from 'react-toastify';
 import { userAPI } from '../../services/api';
+import { usePermissions } from '../../hooks/usePermissions';
 import { PageHeader, Spinner, EmptyState, Pagination, StatusBadge, ConfirmModal, fmt } from '../../components/common/SharedComponents';
 
 interface User { id: number; name: string; email: string; role: string; isActive: boolean; isLocked: boolean; lastLoginAt: string; createdAt: string; }
@@ -8,6 +9,7 @@ interface User { id: number; name: string; email: string; role: string; isActive
 const ROLES = ['ADMIN', 'PROCUREMENT_MANAGER', 'COMPLIANCE_OFFICER'];
 
 const UserManagementPage: React.FC = () => {
+  const { canCreate, canUpdate, canDelete } = usePermissions();
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(0);
@@ -89,9 +91,12 @@ const UserManagementPage: React.FC = () => {
     <div>
       <PageHeader title="User Management" subtitle={`${total} internal users`}
         actions={
-          <button className="btn btn-primary" onClick={() => { setEditUser(null); setForm({ name: '', email: '', password: '', role: 'PROCUREMENT_MANAGER' }); setErrors({}); setShowForm(true); }}>
-            <i className="bi bi-person-plus" /> Add User
-          </button>
+          // AC #7: Only show Add User button if user has CREATE permission on USERS module
+          canCreate('USERS') ? (
+            <button className="btn btn-primary" onClick={() => { setEditUser(null); setForm({ name: '', email: '', password: '', role: 'PROCUREMENT_MANAGER' }); setErrors({}); setShowForm(true); }}>
+              <i className="bi bi-person-plus" /> Add User
+            </button>
+          ) : undefined
         } />
 
       {/* Create/Edit Form */}
@@ -172,15 +177,18 @@ const UserManagementPage: React.FC = () => {
                       <td style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{fmt.date(u.createdAt)}</td>
                       <td>
                         <div style={{ display: 'flex', gap: 4 }}>
-                          <button className="btn btn-secondary btn-sm btn-icon" title="Edit" onClick={() => openEdit(u)}>
-                            <i className="bi bi-pencil" />
-                          </button>
+                          {/* AC #7: Hide edit/delete buttons based on permissions */}
+                          {canUpdate('USERS') && (
+                            <button className="btn btn-secondary btn-sm btn-icon" title="Edit" onClick={() => openEdit(u)}>
+                              <i className="bi bi-pencil" />
+                            </button>
+                          )}
                           {u.isLocked && (
                             <button className="btn btn-warning btn-sm btn-icon" title="Unlock" onClick={() => handleUnlock(u.id)}>
                               <i className="bi bi-unlock" />
                             </button>
                           )}
-                          {u.isActive && (
+                          {u.isActive && canDelete('USERS') && (
                             <button className="btn btn-outline-danger btn-sm btn-icon" title="Deactivate" onClick={() => setConfirmDeactivate(u)}>
                               <i className="bi bi-person-x" />
                             </button>

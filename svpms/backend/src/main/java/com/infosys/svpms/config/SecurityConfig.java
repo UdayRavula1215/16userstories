@@ -32,6 +32,7 @@ public class SecurityConfig {
 
     private final JwtFilter jwtFilter;
     private final CombinedUserDetailsService uds;
+    private final RbacAccessDeniedHandler accessDeniedHandler;
 
     @Value("${cors.allowed-origins:http://localhost:3000}")
     private String allowedOrigins;
@@ -50,6 +51,8 @@ public class SecurityConfig {
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authenticationProvider(authProvider())
             .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
+            // AC #12: Log all 403 access denials to audit trail
+            .exceptionHandling(e -> e.accessDeniedHandler(accessDeniedHandler))
             .build();
     }
 

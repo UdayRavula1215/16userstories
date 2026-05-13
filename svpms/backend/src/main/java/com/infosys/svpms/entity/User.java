@@ -27,6 +27,22 @@ public class User {
     @Column(nullable = false)
     private Role role;
 
+    /**
+     * AC #4: Custom role name for granular RBAC.
+     * When set, this overrides the enum role for permission checks.
+     * Null means the user uses the standard enum role.
+     */
+    @Column(length = 100)
+    private String customRoleName;
+
+    /**
+     * AC #4: Custom role name for granular permission assignment.
+     * When set, the RbacPermissionEvaluator uses this to look up DB permissions.
+     * Null means the user relies solely on the system Role enum.
+     */
+    @Column(length = 100)
+    private String customRoleName;
+
     @Builder.Default
     private boolean isActive = true;
 

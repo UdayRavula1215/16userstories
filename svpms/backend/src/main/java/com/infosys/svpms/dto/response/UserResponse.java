@@ -9,6 +9,10 @@ public class UserResponse {
     private String name;
     private String email;
     private User.Role role;
+    /** AC #4: Custom role name if assigned, overrides enum role */
+    private String customRoleName;
+    /** Effective role — customRoleName if set, otherwise role.name() */
+    private String effectiveRole;
     private boolean isActive;
     private boolean isLocked;
     private LocalDateTime lastLoginAt;

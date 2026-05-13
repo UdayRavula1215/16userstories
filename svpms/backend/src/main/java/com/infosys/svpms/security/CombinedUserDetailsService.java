@@ -23,10 +23,14 @@ public class CombinedUserDetailsService implements UserDetailsService {
         var userOpt = userRepository.findByEmail(email);
         if (userOpt.isPresent()) {
             User u = userOpt.get();
+            // AC #4: If user has a custom role assigned, use it as the authority
+            String authority = (u.getCustomRoleName() != null && !u.getCustomRoleName().isBlank())
+                ? "ROLE_" + u.getCustomRoleName()
+                : "ROLE_" + u.getRole().name();
             return org.springframework.security.core.userdetails.User.builder()
                     .username(u.getEmail())
                     .password(u.getPassword())
-                    .authorities(List.of(new SimpleGrantedAuthority("ROLE_" + u.getRole().name())))
+                    .authorities(List.of(new SimpleGrantedAuthority(authority)))
                     .accountLocked(u.isLocked())
                     .disabled(!u.isActive())
                     .build();

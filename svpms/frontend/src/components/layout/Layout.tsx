@@ -47,6 +47,12 @@ const NAV: NavItem[] = [
     label: "User Management",
     roles: ["ADMIN"],
   },
+  {
+    to: "/roles",
+    icon: "bi-shield-lock-fill",
+    label: "Role Management",
+    roles: ["ADMIN"],
+  },
 ];
 
 const Layout: React.FC = () => {
