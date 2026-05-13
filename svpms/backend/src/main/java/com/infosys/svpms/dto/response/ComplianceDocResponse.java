@@ -11,9 +11,13 @@ public class ComplianceDocResponse {
     private String documentType;
     private String fileName;
     private Long fileSize;
+    private String fileType;
     private LocalDate issueDate;
     private LocalDate expiryDate;
     private boolean isExpired;
+    private boolean isLatest;
     private int version;
     private LocalDateTime uploadedAt;
+    /** Days until expiry — negative means already expired */
+    private long daysUntilExpiry;
 }

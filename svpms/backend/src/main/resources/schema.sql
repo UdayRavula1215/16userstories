@@ -64,13 +64,18 @@ CREATE TABLE IF NOT EXISTS compliance_documents (
     file_name VARCHAR(255) NOT NULL,
     file_path VARCHAR(500) NOT NULL,
     file_size BIGINT,
+    file_type VARCHAR(100),
     issue_date DATE NOT NULL,
     expiry_date DATE NOT NULL,
     is_expired BOOLEAN DEFAULT FALSE,
     expiry_warning_sent BOOLEAN DEFAULT FALSE,
     version INT DEFAULT 1,
+    is_latest BOOLEAN DEFAULT TRUE,
     uploaded_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (vendor_id) REFERENCES vendors(id)
+    FOREIGN KEY (vendor_id) REFERENCES vendors(id),
+    INDEX idx_compliance_vendor (vendor_id),
+    INDEX idx_compliance_expiry (expiry_date),
+    INDEX idx_compliance_latest (vendor_id, document_type, is_latest)
 );
 
 CREATE TABLE IF NOT EXISTS rfqs (

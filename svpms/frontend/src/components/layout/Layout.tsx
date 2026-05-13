@@ -20,6 +20,12 @@ const NAV: NavItem[] = [
     label: "Vendors",
     roles: ["ADMIN", "PROCUREMENT_MANAGER", "COMPLIANCE_OFFICER"],
   },
+  {
+    to: "/compliance",
+    icon: "bi-shield-fill-check",
+    label: "Compliance Monitor",
+    roles: ["ADMIN", "COMPLIANCE_OFFICER"],
+  },
   { to: "/rfqs", icon: "bi-file-earmark-text-fill", label: "RFQs" },
   { to: "/quotations", icon: "bi-receipt", label: "Quotations" },
   {

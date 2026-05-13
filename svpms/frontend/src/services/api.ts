@@ -50,9 +50,17 @@ export const vendorAPI = {
   approve: (id: number) => api.patch(`/vendors/${id}/approve`),
   reject: (id: number, reason: string) => api.patch(`/vendors/${id}/reject`, { reason }),
   suspend: (id: number, reason: string) => api.patch(`/vendors/${id}/suspend`, { reason }),
+  // Compliance Documents
   getDocs: (id: number) => api.get(`/vendors/${id}/compliance-documents`),
   uploadDoc: (id: number, formData: FormData) =>
     api.post(`/vendors/${id}/compliance-documents`, formData, { headers: { 'Content-Type': 'multipart/form-data' } }),
+  getDocVersionHistory: (id: number, documentType: string) =>
+    api.get(`/vendors/${id}/compliance-documents/history/${encodeURIComponent(documentType)}`),
+  downloadDoc: (vendorId: number, docId: number) =>
+    api.get(`/vendors/${vendorId}/compliance-documents/${docId}/download`, { responseType: 'blob' }),
+  // Compliance summary (Admin/Compliance Officer)
+  getComplianceSummary: () => api.get('/vendors/compliance-summary'),
+  getAllComplianceStatus: () => api.get('/vendors/compliance-status'),
 };
 
 // RFQs

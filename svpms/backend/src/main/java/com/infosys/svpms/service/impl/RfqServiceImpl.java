@@ -88,12 +88,31 @@ public class RfqServiceImpl implements RfqService {
 
         RFQ saved = rfqRepo.save(rfq);
 
-        // Invite vendors
+        // Invite vendors — AC #5: Non-compliant vendors cannot participate in new RFQs
         List<Vendor> vendors = vendorRepo.findAllById(req.getInvitedVendorIds())
-            .stream().filter(v -> v.getStatus() == Vendor.VendorStatus.APPROVED).collect(Collectors.toList());
+            .stream()
+            .filter(v -> v.getStatus() == Vendor.VendorStatus.APPROVED)
+            .collect(Collectors.toList());
         if (vendors.isEmpty()) throw new BusinessException("No approved vendors found in the invite list.");
 
-        vendors.forEach(v -> {
+        // Separate compliant from non-compliant for informative response
+        List<Vendor> nonCompliant = vendors.stream().filter(v -> !v.isCompliant()).collect(Collectors.toList());
+        List<Vendor> compliantVendors = vendors.stream().filter(Vendor::isCompliant).collect(Collectors.toList());
+
+        if (!nonCompliant.isEmpty()) {
+            String names = nonCompliant.stream().map(Vendor::getCompanyName).collect(Collectors.joining(", "));
+            log.warn("[AC #5] Excluded non-compliant vendors from RFQ {}: {}", rfqNum, names);
+            audit.log(actor.getId(), "USER", actor.getName(), "NON_COMPLIANT_VENDORS_EXCLUDED",
+                "RFQ", 0L, "Non-compliant vendors excluded from RFQ " + rfqNum + ": " + names);
+        }
+
+        if (compliantVendors.isEmpty()) {
+            throw new BusinessException(
+                "All selected vendors are non-compliant. Non-compliant vendors cannot participate in RFQs. " +
+                "Please ensure vendors have valid compliance documents before inviting them.");
+        }
+
+        compliantVendors.forEach(v -> {
             inviteRepo.save(RfqVendorInvite.builder().rfq(saved).vendor(v).build());
             notif.send(v.getId(),"VENDOR","New RFQ: "+rfqNum,
                 "You've been invited to submit a quotation for: "+req.getTitle(),

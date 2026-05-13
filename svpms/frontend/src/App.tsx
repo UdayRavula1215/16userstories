@@ -29,6 +29,8 @@ import NotificationPreferencesPage from "./pages/notifications/NotificationPrefe
 import AuditLogPage from "./pages/audit/AuditLogPage";
 import UserManagementPage from "./pages/admin/UserManagementPage";
 import VendorAnalyticsDashboard from "./pages/analytics/VendorAnalyticsDashboard";
+import ComplianceMonitorPage from "./pages/compliance/ComplianceMonitorPage";
+import VendorComplianceUploadPage from "./pages/compliance/VendorComplianceUploadPage";
 import CurtainDemoPage from "./pages/demo/CurtainDemoPage";
 import CurtainLoginDemo from "./components/demo/CurtainLoginDemo";
 
@@ -81,6 +83,22 @@ const AppRoutes: React.FC = () => {
           }
         />
         <Route path="vendors/:id" element={<VendorDetailPage />} />
+        <Route
+          path="vendors/:id/compliance"
+          element={
+            <Guard roles={["VENDOR"]}>
+              <VendorComplianceUploadPage />
+            </Guard>
+          }
+        />
+        <Route
+          path="compliance"
+          element={
+            <Guard roles={["ADMIN", "COMPLIANCE_OFFICER"]}>
+              <ComplianceMonitorPage />
+            </Guard>
+          }
+        />
         <Route
           path="analytics/vendor/:vendorId"
           element={

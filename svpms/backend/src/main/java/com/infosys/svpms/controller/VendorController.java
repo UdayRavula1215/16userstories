@@ -124,6 +124,32 @@ public class VendorController {
         return ResponseEntity.ok(ApiResponse.ok("Documents fetched", complianceService.getByVendor(id)));
     }
 
+    @GetMapping("/{id}/compliance-documents/history/{documentType}")
+    @PreAuthorize("hasAnyRole('ADMIN','COMPLIANCE_OFFICER','VENDOR','PROCUREMENT_MANAGER')")
+    @Operation(summary = "Get version history for a compliance document type (AC #8)")
+    public ResponseEntity<ApiResponse<List<ComplianceDocResponse>>> getDocVersionHistory(
+            @PathVariable Long id,
+            @PathVariable String documentType) {
+        return ResponseEntity.ok(ApiResponse.ok("Version history fetched",
+            complianceService.getVersionHistory(id, documentType)));
+    }
+
+    @GetMapping("/compliance-summary")
+    @PreAuthorize("hasAnyRole('ADMIN','COMPLIANCE_OFFICER')")
+    @Operation(summary = "Admin compliance summary — AC #6")
+    public ResponseEntity<ApiResponse<java.util.Map<String, Object>>> getComplianceSummary() {
+        return ResponseEntity.ok(ApiResponse.ok("Compliance summary fetched",
+            complianceService.getComplianceSummary()));
+    }
+
+    @GetMapping("/compliance-status")
+    @PreAuthorize("hasAnyRole('ADMIN','COMPLIANCE_OFFICER')")
+    @Operation(summary = "All vendors with compliance status — AC #6")
+    public ResponseEntity<ApiResponse<java.util.List<java.util.Map<String, Object>>>> getAllComplianceStatus() {
+        return ResponseEntity.ok(ApiResponse.ok("Vendor compliance status fetched",
+            complianceService.getAllVendorComplianceStatus()));
+    }
+
     @GetMapping("/{id}/approval-history")
     @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Get vendor approval history")
@@ -133,6 +159,7 @@ public class VendorController {
 
     @PostMapping("/{id}/compliance-documents")
     @PreAuthorize("hasRole('VENDOR')")
+    @Operation(summary = "Upload compliance document (AC #1,#2,#7,#8,#9)")
     public ResponseEntity<ApiResponse<ComplianceDocResponse>> uploadDoc(
             @PathVariable Long id,
             @RequestParam String documentType,

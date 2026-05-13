@@ -31,7 +31,7 @@ const StatCard: React.FC<{ label: string; value: number | string; icon: string; 
   };
 
 const DashboardPage: React.FC = () => {
-  const { isAdmin, isManager, isCompliance, isVendor } = useAuth();
+  const { isAdmin, isManager, isCompliance, isVendor, user } = useAuth();
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -58,6 +58,7 @@ const DashboardPage: React.FC = () => {
         <StatCard label="My Quotations" value="View All" icon="bi-receipt" color="#22c55e" to="/quotations" />
         <StatCard label="Purchase Orders" value="View All" icon="bi-bag-check-fill" color="#06b6d4" to="/purchase-orders" />
         <StatCard label="Notifications" value="Check" icon="bi-bell-fill" color="#f59e0b" to="/notifications" />
+        <StatCard label="Compliance Docs" value="Manage" icon="bi-shield-fill-check" color="#a855f7" to={`/vendors/${user?.id}/compliance`} />
       </div>
     </div>
   );
@@ -164,6 +165,14 @@ const DashboardPage: React.FC = () => {
             {(isAdmin || isCompliance) && (
               <Link to="/audit-logs" className="btn btn-secondary" style={{ justifyContent: 'flex-start' }}>
                 <i className="bi bi-shield-check" /> View Audit Logs
+              </Link>
+            )}
+            {(isAdmin || isCompliance) && (
+              <Link to="/compliance" className="btn btn-danger" style={{ justifyContent: 'flex-start' }}>
+                <i className="bi bi-shield-fill-check" /> Compliance Monitor
+                {stats.expiredDocuments > 0 && (
+                  <span className="badge badge-danger" style={{ marginLeft: 8 }}>{stats.expiredDocuments} expired</span>
+                )}
               </Link>
             )}
           </div>

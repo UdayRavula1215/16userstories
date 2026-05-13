@@ -74,8 +74,29 @@ export interface PurchaseOrder {
 
 export interface ComplianceDoc {
   id: number; vendorId: number; vendorName: string; documentType: string;
-  fileName: string; fileSize: number; issueDate: string; expiryDate: string;
-  isExpired: boolean; version: number; uploadedAt: string;
+  fileName: string; fileSize: number; fileType: string; issueDate: string;
+  expiryDate: string; isExpired: boolean; isLatest: boolean;
+  version: number; uploadedAt: string; daysUntilExpiry: number;
+}
+
+export interface ComplianceSummary {
+  totalDocuments: number;
+  expiredDocuments: number;
+  expiringIn30Days: number;
+  nonCompliantVendors: number;
+  compliantVendors: number;
+  totalVendors: number;
+  complianceRate: number;
+}
+
+export interface VendorComplianceStatus {
+  vendorId: number;
+  vendorName: string;
+  isCompliant: boolean;
+  totalDocs: number;
+  expiredDocs: number;
+  expiringDocs: number;
+  documents: ComplianceDoc[];
 }
 
 export interface Notification {

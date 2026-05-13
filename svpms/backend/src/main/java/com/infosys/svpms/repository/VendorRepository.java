@@ -54,4 +54,7 @@ public interface VendorRepository extends JpaRepository<Vendor, Long> {
         @Param("compliant") Boolean compliant,
         Pageable pageable
     );
+
+    /** AC #6: Count compliant vendors for compliance summary */
+    long countByIsCompliantTrue();
 }

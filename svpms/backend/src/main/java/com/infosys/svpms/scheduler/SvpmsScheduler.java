@@ -114,11 +114,11 @@ public class SvpmsScheduler {
     @Transactional
     public void checkComplianceExpiry() {
         try {
-            log.info("[SCHEDULER] Running compliance expiry check...");
+            log.info("[COMPLIANCE SCHEDULER] Running compliance expiry check...");
             LocalDate today = LocalDate.now();
             LocalDate threshold = today.plusDays(warningDays);
 
-            // Mark actually expired documents
+            // AC #4: Mark actually expired documents and flag vendor as non-compliant
             List<ComplianceDocument> expired = complianceRepo.findExpiredDocuments(today);
             expired.forEach(doc -> {
                 doc.setExpired(true);
@@ -126,27 +126,58 @@ public class SvpmsScheduler {
                 Vendor vendor = doc.getVendor();
                 vendor.setCompliant(false);
                 vendorRepo.save(vendor);
+
+                // AC #3: Notify vendor of expiry
                 notifService.send(vendor.getId(), "VENDOR",
                     "⚠️ Compliance Document Expired",
-                    "Your document '" + doc.getDocumentType() + "' expired on " + doc.getExpiryDate() + ". Please upload a new version.",
-                    Notification.NotificationType.COMPLIANCE_EXPIRY, doc.getId(), "ComplianceDocument");
-                auditService.log(vendor.getId(),"VENDOR",vendor.getCompanyName(),
-                    "COMPLIANCE_EXPIRED","ComplianceDocument",doc.getId(),"Document expired: "+doc.getDocumentType());
-                log.info("[SCHEDULER] Marked expired: vendorId={}, doc={}", vendor.getId(), doc.getDocumentType());
+                    "Your document '" + doc.getDocumentType() + "' expired on "
+                        + doc.getExpiryDate() + ". Please upload a new version immediately.",
+                    Notification.NotificationType.COMPLIANCE_EXPIRY,
+                    doc.getId(), "ComplianceDocument");
+
+                // AC #11,#12: Audit the expiry event
+                auditService.log(vendor.getId(), "VENDOR", vendor.getCompanyName(),
+                    "COMPLIANCE_EXPIRED", "ComplianceDocument", doc.getId(),
+                    "isExpired=false", "isExpired=true",
+                    "Document expired: " + doc.getDocumentType()
+                        + " (expiry=" + doc.getExpiryDate() + "). Vendor marked non-compliant.");
+
+                log.warn("[AC #11] Compliance EXPIRED: vendorId={}, vendor={}, doc={}, expiry={}",
+                    vendor.getId(), vendor.getCompanyName(), doc.getDocumentType(), doc.getExpiryDate());
             });
 
-            // Warn about upcoming expirations
+            // AC #3,#11: Warn about upcoming expirations (configurable days)
             List<ComplianceDocument> expiring = complianceRepo.findExpiringBefore(threshold);
             expiring.stream().filter(d -> !d.isExpiryWarningSent()).forEach(doc -> {
+                long daysLeft = java.time.temporal.ChronoUnit.DAYS.between(today, doc.getExpiryDate());
+
+                // AC #3: Notify vendor
                 notifService.send(doc.getVendor().getId(), "VENDOR",
                     "⚡ Document Expiring Soon",
-                    "Your document '" + doc.getDocumentType() + "' will expire on " + doc.getExpiryDate() + ". Please renew it soon.",
-                    Notification.NotificationType.COMPLIANCE_EXPIRY, doc.getId(), "ComplianceDocument");
+                    "Your document '" + doc.getDocumentType() + "' will expire on "
+                        + doc.getExpiryDate() + " (" + daysLeft + " days remaining). Please renew it.",
+                    Notification.NotificationType.COMPLIANCE_EXPIRY,
+                    doc.getId(), "ComplianceDocument");
+
                 doc.setExpiryWarningSent(true);
                 complianceRepo.save(doc);
+
+                // AC #11: Log expiry warning to audit
+                auditService.log(doc.getVendor().getId(), "VENDOR", doc.getVendor().getCompanyName(),
+                    "COMPLIANCE_EXPIRY_WARNING", "ComplianceDocument", doc.getId(),
+                    "Expiry warning sent: " + doc.getDocumentType()
+                        + " expires on " + doc.getExpiryDate() + " (" + daysLeft + " days left)");
+
+                log.warn("[AC #11] Expiry WARNING logged: vendorId={}, doc={}, daysLeft={}",
+                    doc.getVendor().getId(), doc.getDocumentType(), daysLeft);
             });
+
+            log.info("[COMPLIANCE SCHEDULER] Check complete. Expired={}, WarningSent={}",
+                expired.size(),
+                expiring.stream().filter(d -> d.isExpiryWarningSent()).count());
+
         } catch (Exception e) {
-            log.error("[SCHEDULER] Compliance check failed: {}", e.getMessage());
+            log.error("[COMPLIANCE SCHEDULER] Compliance check failed: {}", e.getMessage(), e);
         }
     }
 }

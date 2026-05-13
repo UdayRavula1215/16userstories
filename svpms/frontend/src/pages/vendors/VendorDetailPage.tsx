@@ -179,7 +179,16 @@ const VendorDetailPage: React.FC = () => {
           <div className="card">
             <div className="card-header">
               Compliance Documents
-              <span className="badge badge-secondary">{docs.length}</span>
+              <span className="badge badge-secondary" style={{ marginLeft: 8 }}>{docs.length}</span>
+              {isVendor && (
+                <button
+                  className="btn btn-primary btn-sm"
+                  style={{ marginLeft: "auto" }}
+                  onClick={() => navigate(`/vendors/${id}/compliance`)}
+                >
+                  <i className="bi bi-cloud-upload" /> Upload / Manage
+                </button>
+              )}
             </div>
             {docs.length === 0 ? (
               <div
@@ -201,38 +210,47 @@ const VendorDetailPage: React.FC = () => {
                       <th>File</th>
                       <th>Issue Date</th>
                       <th>Expiry Date</th>
-                      <th>Status</th>
+                      <th>Validity</th>
                       <th>Version</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {docs.map((d) => (
-                      <tr key={d.id}>
-                        <td style={{ fontWeight: 600, fontSize: "0.85rem" }}>
-                          {d.documentType}
-                        </td>
-                        <td style={{ fontSize: "0.82rem" }}>{d.fileName}</td>
-                        <td style={{ fontSize: "0.82rem" }}>
-                          {fmt.date(d.issueDate)}
-                        </td>
-                        <td
-                          style={{
-                            fontSize: "0.82rem",
-                            color: d.isExpired ? "#ef4444" : "var(--text)",
-                          }}
-                        >
-                          {fmt.date(d.expiryDate)}
-                        </td>
-                        <td>
-                          <span
-                            className={`badge ${d.isExpired ? "badge-danger" : "badge-success"}`}
+                    {docs.map((d) => {
+                      const daysLeft = Math.ceil(
+                        (new Date(d.expiryDate).getTime() - Date.now()) / 86400000
+                      );
+                      return (
+                        <tr key={d.id}>
+                          <td style={{ fontWeight: 600, fontSize: "0.85rem" }}>
+                            {d.documentType}
+                          </td>
+                          <td style={{ fontSize: "0.82rem" }}>{d.fileName}</td>
+                          <td style={{ fontSize: "0.82rem" }}>
+                            {fmt.date(d.issueDate)}
+                          </td>
+                          <td
+                            style={{
+                              fontSize: "0.82rem",
+                              color: d.isExpired ? "#ef4444" : "var(--text)",
+                            }}
                           >
-                            {d.isExpired ? "Expired" : "Valid"}
-                          </span>
-                        </td>
-                        <td style={{ fontSize: "0.82rem" }}>v{d.version}</td>
-                      </tr>
-                    ))}
+                            {fmt.date(d.expiryDate)}
+                          </td>
+                          <td>
+                            {d.isExpired ? (
+                              <span className="badge badge-danger">Expired</span>
+                            ) : daysLeft <= 7 ? (
+                              <span className="badge badge-danger">{daysLeft}d left</span>
+                            ) : daysLeft <= 30 ? (
+                              <span className="badge badge-warning">{daysLeft}d left</span>
+                            ) : (
+                              <span className="badge badge-success">Valid</span>
+                            )}
+                          </td>
+                          <td style={{ fontSize: "0.82rem" }}>v{d.version}</td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

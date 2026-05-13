@@ -29,6 +29,10 @@ public class ComplianceDocument {
 
     private Long fileSize;
 
+    /** AC #7: Store detected MIME type for validation */
+    @Column(length = 100)
+    private String fileType;
+
     @Column(nullable = false)
     private LocalDate issueDate;
 
@@ -41,8 +45,13 @@ public class ComplianceDocument {
     @Builder.Default
     private boolean expiryWarningSent = false;
 
+    /** AC #8: Version number increments on each re-upload of same document type */
     @Builder.Default
     private int version = 1;
+
+    /** AC #8: Whether this is the latest version for this vendor+documentType */
+    @Builder.Default
+    private boolean isLatest = true;
 
     @CreationTimestamp
     private LocalDateTime uploadedAt;
