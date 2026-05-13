@@ -99,15 +99,17 @@ public class AuditServiceImpl implements AuditService {
         List<AuditLog> logs = repo.filterLogs(null, null, entityType, from, to, Pageable.unpaged()).getContent();
         try (ByteArrayOutputStream baos = new ByteArrayOutputStream();
              PrintWriter pw = new PrintWriter(baos)) {
-            pw.println("ID,Actor,ActorType,Action,Entity,EntityId,Description,IP,Sensitive,Timestamp,RecordHash");
+            pw.println("ID,Actor,ActorType,Action,Entity,EntityId,OldValue,NewValue,Description,IP,Sensitive,Timestamp,RecordHash");
             DateTimeFormatter fmt = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
-            logs.forEach(l -> pw.printf("%d,%s,%s,%s,%s,%d,%s,%s,%s,%s,%s%n",
+            logs.forEach(l -> pw.printf("%d,%s,%s,%s,%s,%d,%s,%s,%s,%s,%s,%s,%s%n",
                 l.getId(),
                 csv(l.getActorName()),
                 l.getActorType(),
                 l.getAction(),
                 l.getEntityType(),
                 l.getEntityId(),
+                csv(l.getOldValue()),
+                csv(l.getNewValue()),
                 csv(l.getDescription()),
                 l.getIpAddress() == null ? "" : l.getIpAddress(),
                 l.isSensitiveDataMasked() ? "YES" : "NO",

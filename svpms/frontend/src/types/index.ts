@@ -81,7 +81,14 @@ export interface ComplianceDoc {
 export interface Notification {
   id: number; title: string; message: string; type: string;
   isRead: boolean; referenceId: number; referenceType: string;
-  createdAt: string; readAt: string;
+  createdAt: string; readAt: string | null;
+}
+
+// US 13 AC #10: Notification Preference types
+export interface NotificationPreference {
+  notificationType: string;
+  inAppEnabled: boolean;
+  emailEnabled: boolean;
 }
 
 export interface AuditLog {

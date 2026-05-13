@@ -13,6 +13,8 @@ import {
 const ACTION_COLOR: Record<string, string> = {
   LOGIN: "#3b82f6",
   LOGOUT: "#6b7280",
+  LOGIN_FAILED: "#ef4444",
+  LOGIN_FAILED_LOCKED: "#dc2626",
   VENDOR_REGISTERED: "#f59e0b",
   VENDOR_APPROVED: "#22c55e",
   VENDOR_REJECTED: "#ef4444",
@@ -22,6 +24,8 @@ const ACTION_COLOR: Record<string, string> = {
   RFQ_AWARDED: "#22c55e",
   RFQ_CLOSED: "#6b7280",
   RFQ_AUTO_CLOSED: "#9ca3af",
+  RFQ_FIELD_CHANGED: "#8b5cf6",
+  RFQ_REOPENED_ADMIN_OVERRIDE: "#f59e0b",
   QUOTATION_SUBMITTED: "#06b6d4",
   QUOTATION_EVALUATED: "#8b5cf6",
   QUOTATION_RESUBMITTED: "#06b6d4",
@@ -34,7 +38,22 @@ const ACTION_COLOR: Record<string, string> = {
   COMPLIANCE_DOC_UPLOADED: "#06b6d4",
   COMPLIANCE_EXPIRED: "#ef4444",
   VENDORS_INVITED: "#f59e0b",
+  AUDIT_VIEW: "#6b7280",
+  AUDIT_EXPORT: "#6b7280",
+  AUDIT_INTEGRITY_CHECK: "#6b7280",
+  AUDIT_RETENTION_TRIGGERED: "#f97316",
+  AUDIT_RETENTION_PURGE: "#ef4444",
+  PASSWORD_RESET: "#8b5cf6",
+  PASSWORD_RESET_REQUEST: "#8b5cf6",
 };
+
+interface IntegrityReport {
+  intact: boolean;
+  totalRecords: number;
+  verifiedRecords: number;
+  firstBrokenId: number | null;
+  message: string;
+}
 
 const AuditLogPage: React.FC = () => {
   const [logs, setLogs] = useState<AuditLog[]>([]);
@@ -43,7 +62,11 @@ const AuditLogPage: React.FC = () => {
   const [totalPages, setTotalPages] = useState(0);
   const [total, setTotal] = useState(0);
   const [expanded, setExpanded] = useState<number | null>(null);
+  // AC #11: integrity check state
+  const [integrityReport, setIntegrityReport] = useState<IntegrityReport | null>(null);
+  const [checkingIntegrity, setCheckingIntegrity] = useState(false);
   const [filters, setFilters] = useState({
+    actorId: "",   // AC #5: filter by user
     action: "",
     entityType: "",
     fromDate: "",
@@ -54,6 +77,7 @@ const AuditLogPage: React.FC = () => {
     setLoading(true);
     try {
       const params: any = { page, size: 20 };
+      if (filters.actorId) params.actorId = filters.actorId;
       if (filters.action) params.action = filters.action;
       if (filters.entityType) params.entityType = filters.entityType;
       if (filters.fromDate)
@@ -108,8 +132,22 @@ const AuditLogPage: React.FC = () => {
     setPage(0);
   };
   const clear = () => {
-    setFilters({ action: "", entityType: "", fromDate: "", toDate: "" });
+    setFilters({ actorId: "", action: "", entityType: "", fromDate: "", toDate: "" });
     setPage(0);
+  };
+
+  // AC #11: verify log integrity
+  const checkIntegrity = async () => {
+    setCheckingIntegrity(true);
+    setIntegrityReport(null);
+    try {
+      const res = await auditAPI.verifyIntegrity();
+      setIntegrityReport(res.data.data);
+    } catch {
+      toast.error("Integrity check failed");
+    } finally {
+      setCheckingIntegrity(false);
+    }
   };
 
   return (
@@ -118,14 +156,71 @@ const AuditLogPage: React.FC = () => {
         title="Audit Logs"
         subtitle={`${total} immutable log entries`}
         actions={
-          <button className="btn btn-secondary btn-sm" onClick={exportCsv}>
-            <i className="bi bi-download" /> Export CSV
-          </button>
+          <div style={{ display: "flex", gap: 8 }}>
+            {/* AC #11: Log integrity check */}
+            <button
+              className="btn btn-secondary btn-sm"
+              onClick={checkIntegrity}
+              disabled={checkingIntegrity}
+            >
+              <i className="bi bi-shield-check" />{" "}
+              {checkingIntegrity ? "Checking..." : "Verify Integrity"}
+            </button>
+            <button className="btn btn-secondary btn-sm" onClick={exportCsv}>
+              <i className="bi bi-download" /> Export CSV
+            </button>
+          </div>
         }
       />
 
-      {/* Filters */}
+      {/* AC #11: Integrity report banner */}
+      {integrityReport && (
+        <div
+          style={{
+            marginBottom: 16,
+            padding: "12px 18px",
+            borderRadius: 8,
+            border: `1px solid ${integrityReport.intact ? "#22c55e" : "#ef4444"}`,
+            background: integrityReport.intact ? "rgba(34,197,94,0.07)" : "rgba(239,68,68,0.07)",
+            display: "flex",
+            alignItems: "center",
+            gap: 12,
+          }}
+        >
+          <i
+            className={`bi ${integrityReport.intact ? "bi-shield-fill-check" : "bi-shield-fill-exclamation"}`}
+            style={{ fontSize: "1.3rem", color: integrityReport.intact ? "#22c55e" : "#ef4444" }}
+          />
+          <div>
+            <div style={{ fontWeight: 700, color: integrityReport.intact ? "#22c55e" : "#ef4444" }}>
+              {integrityReport.intact ? "✅ Audit Log Integrity Verified" : "❌ Integrity Violation Detected"}
+            </div>
+            <div style={{ fontSize: "0.82rem", color: "var(--text-muted)", marginTop: 2 }}>
+              {integrityReport.message} &nbsp;·&nbsp; Verified {integrityReport.verifiedRecords}/{integrityReport.totalRecords} records
+              {integrityReport.firstBrokenId && ` · First broken ID: ${integrityReport.firstBrokenId}`}
+            </div>
+          </div>
+          <button
+            className="btn btn-sm"
+            style={{ marginLeft: "auto" }}
+            onClick={() => setIntegrityReport(null)}
+          >
+            <i className="bi bi-x" />
+          </button>
+        </div>
+      )}
+
+      {/* AC #5: Filters — action, entity, actor (user ID), date range */}
       <div className="filter-bar" style={{ marginBottom: 16 }}>
+        {/* AC #5: Filter by user/actor ID */}
+        <input
+          type="number"
+          className="form-control"
+          style={{ width: 130 }}
+          placeholder="Actor ID"
+          value={filters.actorId}
+          onChange={(e) => setF("actorId", e.target.value)}
+        />
         <select
           className="form-control form-select"
           style={{ width: 200 }}
@@ -153,6 +248,8 @@ const AuditLogPage: React.FC = () => {
             "Quotation",
             "PurchaseOrder",
             "ComplianceDocument",
+            "AuditLog",
+            "Auth",
           ].map((e) => (
             <option key={e} value={e}>
               {e}

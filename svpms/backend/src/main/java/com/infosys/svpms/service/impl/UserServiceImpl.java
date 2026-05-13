@@ -38,12 +38,16 @@ public class UserServiceImpl implements UserService {
     public UserResponse update(Long id, UserRequest req, String actorEmail) {
         User u = repo.findById(id).orElseThrow(() -> new ResourceNotFoundException("User","id",id));
         User actor = repo.findByEmail(actorEmail).orElseThrow();
+        // AC #3: capture old values before mutation
+        String oldValue = "name=" + u.getName() + ", role=" + u.getRole();
         if (req.getName() != null) u.setName(req.getName());
         if (req.getRole() != null) u.setRole(req.getRole());
         if (req.getPassword() != null && !req.getPassword().isBlank())
             u.setPassword(encoder.encode(req.getPassword()));
         User saved = repo.save(u);
-        audit.log(actor.getId(),"USER",actor.getName(),"USER_UPDATED","User",id,"Updated user: "+id);
+        String newValue = "name=" + saved.getName() + ", role=" + saved.getRole();
+        audit.log(actor.getId(),"USER",actor.getName(),"USER_UPDATED","User",id,
+            oldValue, newValue, "Updated user: "+id);
         return toResponse(saved);
     }
 

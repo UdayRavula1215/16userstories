@@ -25,6 +25,7 @@ import POListPage from "./pages/purchase-orders/POListPage";
 import POCreatePage from "./pages/purchase-orders/POCreatePage";
 import PODetailPage from "./pages/purchase-orders/PODetailPage";
 import NotificationsPage from "./pages/notifications/NotificationsPage";
+import NotificationPreferencesPage from "./pages/notifications/NotificationPreferencesPage";
 import AuditLogPage from "./pages/audit/AuditLogPage";
 import UserManagementPage from "./pages/admin/UserManagementPage";
 import VendorAnalyticsDashboard from "./pages/analytics/VendorAnalyticsDashboard";
@@ -134,6 +135,7 @@ const AppRoutes: React.FC = () => {
         />
         <Route path="purchase-orders/:id" element={<PODetailPage />} />
         <Route path="notifications" element={<NotificationsPage />} />
+        <Route path="notifications/preferences" element={<NotificationPreferencesPage />} />
         <Route
           path="audit-logs"
           element={

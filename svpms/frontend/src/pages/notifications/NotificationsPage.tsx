@@ -156,6 +156,19 @@ const NotificationsPage: React.FC = () => {
     }
   };
 
+  // US 13 AC #7: Mark individual notification as unread
+  const markUnread = async (id: number) => {
+    try {
+      await notifAPI.markUnread(id);
+      setNotifs((prev) =>
+        prev.map((n) => (n.id === id ? { ...n, isRead: false, readAt: null } : n)),
+      );
+      toast.success("Marked as unread");
+    } catch {
+      toast.error("Failed to mark as unread");
+    }
+  };
+
   // US 13 AC #7: Mark all notifications as read (bulk action)
   const markAllRead = async () => {
     setMarkingAll(true);
@@ -223,6 +236,7 @@ const NotificationsPage: React.FC = () => {
                       ? "rgba(59,130,246,0.04)"
                       : "transparent",
                     transition: "background 0.15s",
+                    position: "relative",
                   }}
                   onMouseEnter={(e) => {
                     if (!n.isRead)
@@ -317,6 +331,24 @@ const NotificationsPage: React.FC = () => {
                       </span>
                     )}
                   </div>
+                  {/* US 13 AC #7: Mark as Unread button for read notifications */}
+                  {n.isRead && (
+                    <button
+                      className="btn btn-sm btn-secondary"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        markUnread(n.id);
+                      }}
+                      style={{
+                        padding: "4px 10px",
+                        fontSize: "0.75rem",
+                        flexShrink: 0,
+                      }}
+                      title="Mark as unread"
+                    >
+                      <i className="bi bi-envelope" />
+                    </button>
+                  )}
                 </div>
               );
             })}

@@ -1,8 +1,11 @@
 package com.infosys.svpms.service.impl;
 
 import com.infosys.svpms.entity.Notification;
+import com.infosys.svpms.entity.NotificationPreference;
+import com.infosys.svpms.dto.response.NotificationPreferenceResponse;
 import com.infosys.svpms.exception.ResourceNotFoundException;
 import com.infosys.svpms.repository.NotificationRepository;
+import com.infosys.svpms.repository.NotificationPreferenceRepository;
 import com.infosys.svpms.service.EmailService;
 import com.infosys.svpms.service.NotificationService;
 import lombok.RequiredArgsConstructor;
@@ -13,8 +16,10 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
-import java.util.HashMap;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * US 13: Notification Service Implementation
@@ -44,19 +49,22 @@ import java.util.Map;
  *   - Included in NotificationResponse
  * 
  * AC #7: Notifications marked as read/unread
- *   - markRead() marks single notification
+ *   - markRead() marks single notification as read
+ *   - markUnread() marks single notification as unread
  *   - markAllRead() marks all for user
  * 
  * AC #8: Notification history retained
- *   - Notifications stored in database, never deleted
+ *   - Notifications stored in database
+ *   - Retention policy configured via app.notification.retention-days
  * 
  * AC #9: Failed email delivery logged
  *   - EmailService wrapped in try-catch
  *   - Failures logged at ERROR level
  * 
  * AC #10: Users configure notification preferences
- *   - Notification preferences stored per user/vendor
+ *   - Notification preferences stored in database
  *   - Checked before sending notifications
+ *   - Separate toggles for in-app and email
  * 
  * AC #11: No sensitive data in notifications
  *   - Messages contain only reference IDs
@@ -72,19 +80,15 @@ import java.util.Map;
 public class NotificationServiceImpl implements NotificationService {
 
     private final NotificationRepository repo;
+    private final NotificationPreferenceRepository preferenceRepo;
     private final EmailService emailService;
 
     /**
-     * US 13 AC #10: Notification preferences cache (in production, store in DB)
-     * Default preferences: all notifications enabled
-     */
-    private final Map<String, Map<Notification.NotificationType, Boolean>> preferencesCache = new HashMap<>();
-
-    /**
      * US 13 AC #12: Async notification dispatch to prevent blocking
+     * US 13 AC #10: Check preferences before sending
      * 
-     * This method sends both in-app notification and email notification.
-     * Email sending is non-blocking and failures are logged.
+     * This method sends both in-app notification and email notification
+     * based on user preferences.
      */
     @Async
     @Override
@@ -93,37 +97,40 @@ public class NotificationServiceImpl implements NotificationService {
                      Long refId, String refType) {
         try {
             // US 13 AC #10: Check notification preferences
-            if (!isNotificationEnabled(recipientId, recipientType, type)) {
+            NotificationPreference pref = getOrCreatePreference(recipientId, recipientType, type);
+            
+            boolean inAppEnabled = pref.getInAppEnabled();
+            boolean emailEnabled = pref.getEmailEnabled();
+            
+            if (!inAppEnabled && !emailEnabled) {
                 log.debug("[US 13 AC #10] Notification type {} disabled for {} {}",
                     type, recipientType, recipientId);
                 return;
             }
 
-            // Save in-app notification
-            Notification notification = Notification.builder()
-                .recipientId(recipientId)
-                .recipientType(recipientType)
-                .title(title)
-                .message(message)
-                .type(type)
-                .referenceId(refId)
-                .referenceType(refType)
-                .build();
-            
-            Notification saved = repo.save(notification);
-            
-            log.info("[US 13 AC #5] In-app notification created: {} (ID: {}, Type: {})",
-                title, saved.getId(), type);
+            // US 13 AC #10: Send in-app notification if enabled
+            if (inAppEnabled) {
+                Notification notification = Notification.builder()
+                    .recipientId(recipientId)
+                    .recipientType(recipientType)
+                    .title(title)
+                    .message(message)
+                    .type(type)
+                    .referenceId(refId)
+                    .referenceType(refType)
+                    .build();
+                
+                Notification saved = repo.save(notification);
+                
+                log.info("[US 13 AC #5] In-app notification created: {} (ID: {}, Type: {})",
+                    title, saved.getId(), type);
+            }
 
-            // US 13 (transparency): mirror every in-app notification to the console.
-            // This satisfies the "all notifications go to console" requirement without
-            // exposing any sensitive data (AC #11) - only title/message body, no PII.
-            String recipientLabel = recipientType + "#" + recipientId;
-            emailService.sendGenericNotificationEmail(null, recipientLabel, title, message);
-            
-            // Note: Email notifications are sent separately from service methods
-            // that have access to email addresses (e.g., VendorServiceImpl, RfqServiceImpl)
-            // This ensures AC #11 compliance (no sensitive data exposed)
+            // US 13 AC #10: Send email notification if enabled
+            if (emailEnabled) {
+                String recipientLabel = recipientType + "#" + recipientId;
+                emailService.sendGenericNotificationEmail(null, recipientLabel, title, message);
+            }
             
         } catch (Exception e) {
             log.error("[US 13 AC #9] Failed to create notification: {}", e.getMessage());
@@ -176,6 +183,31 @@ public class NotificationServiceImpl implements NotificationService {
     }
 
     /**
+     * US 13 AC #7: Mark single notification as unread
+     */
+    @Override
+    @Transactional
+    public void markUnread(Long id, Long recipientId) {
+        try {
+            Notification n = repo.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Notification", "id", id));
+            
+            if (!n.getRecipientId().equals(recipientId)) {
+                throw new ResourceNotFoundException("Notification", "id", id);
+            }
+            
+            n.setRead(false);
+            n.setReadAt(null);
+            repo.save(n);
+            
+            log.info("[US 13 AC #7] Notification {} marked as unread by recipient {}", id, recipientId);
+        } catch (ResourceNotFoundException e) {
+            log.warn("[US 13] Notification not found or access denied: ID {}, Recipient {}", id, recipientId);
+            throw e;
+        }
+    }
+
+    /**
      * US 13 AC #7: Mark all notifications as read
      */
     @Override
@@ -187,64 +219,77 @@ public class NotificationServiceImpl implements NotificationService {
     }
 
     /**
-     * US 13 AC #10: Check if notification type is enabled for recipient
-     * 
-     * @param recipientId Recipient ID
-     * @param recipientType Recipient type (USER or VENDOR)
-     * @param type Notification type
-     * @return true if enabled, false otherwise
+     * US 13 AC #10: Get notification preferences for a user
      */
-    private boolean isNotificationEnabled(Long recipientId, String recipientType, 
-                                          Notification.NotificationType type) {
-        String key = recipientType + "_" + recipientId;
+    @Override
+    public List<NotificationPreferenceResponse> getPreferences(Long userId, String userType) {
+        List<NotificationPreferenceResponse> responses = new ArrayList<>();
         
-        Map<Notification.NotificationType, Boolean> prefs = preferencesCache.get(key);
-        
-        if (prefs == null) {
-            // Default: all notifications enabled
-            return true;
-        }
-        
-        Boolean enabled = prefs.get(type);
-        return enabled == null || enabled;
-    }
-
-    /**
-     * US 13 AC #10: Update notification preferences for a user/vendor
-     * 
-     * @param recipientId Recipient ID
-     * @param recipientType Recipient type
-     * @param preferences Map of notification types to enabled status
-     */
-    public void updatePreferences(Long recipientId, String recipientType,
-                                   Map<Notification.NotificationType, Boolean> preferences) {
-        String key = recipientType + "_" + recipientId;
-        preferencesCache.put(key, preferences);
-        
-        log.info("[US 13 AC #10] Updated notification preferences for {} {}: {}",
-            recipientType, recipientId, preferences);
-    }
-
-    /**
-     * US 13 AC #10: Get notification preferences for a user/vendor
-     * 
-     * @param recipientId Recipient ID
-     * @param recipientType Recipient type
-     * @return Map of notification types to enabled status
-     */
-    public Map<Notification.NotificationType, Boolean> getPreferences(Long recipientId, String recipientType) {
-        String key = recipientType + "_" + recipientId;
-        return preferencesCache.getOrDefault(key, getDefaultPreferences());
-    }
-
-    /**
-     * Get default notification preferences (all enabled)
-     */
-    private Map<Notification.NotificationType, Boolean> getDefaultPreferences() {
-        Map<Notification.NotificationType, Boolean> defaults = new HashMap<>();
+        // Get or create preferences for all notification types
         for (Notification.NotificationType type : Notification.NotificationType.values()) {
-            defaults.put(type, true);
+            NotificationPreference pref = getOrCreatePreference(userId, userType, type);
+            responses.add(NotificationPreferenceResponse.builder()
+                .notificationType(type)
+                .inAppEnabled(pref.getInAppEnabled())
+                .emailEnabled(pref.getEmailEnabled())
+                .build());
         }
-        return defaults;
+        
+        log.debug("[US 13 AC #10] Retrieved preferences for {} {}", userType, userId);
+        return responses;
+    }
+
+    /**
+     * US 13 AC #10: Update notification preferences
+     */
+    @Override
+    @Transactional
+    public void updatePreferences(Long userId, String userType,
+                                   Map<Notification.NotificationType, Map<String, Boolean>> preferences) {
+        for (Map.Entry<Notification.NotificationType, Map<String, Boolean>> entry : preferences.entrySet()) {
+            Notification.NotificationType type = entry.getKey();
+            Map<String, Boolean> settings = entry.getValue();
+            
+            NotificationPreference pref = getOrCreatePreference(userId, userType, type);
+            pref.setInAppEnabled(settings.getOrDefault("inApp", true));
+            pref.setEmailEnabled(settings.getOrDefault("email", true));
+            preferenceRepo.save(pref);
+        }
+        
+        log.info("[US 13 AC #10] Updated notification preferences for {} {}", userType, userId);
+    }
+
+    /**
+     * US 13 AC #10: Reset preferences to defaults (all enabled)
+     */
+    @Override
+    @Transactional
+    public void resetPreferences(Long userId, String userType) {
+        preferenceRepo.deleteByUserIdAndUserType(userId, userType);
+        log.info("[US 13 AC #10] Reset notification preferences for {} {}", userType, userId);
+    }
+
+    /**
+     * US 13 AC #10: Get or create preference with defaults
+     */
+    private NotificationPreference getOrCreatePreference(Long userId, String userType,
+                                                          Notification.NotificationType type) {
+        Optional<NotificationPreference> existing = preferenceRepo
+            .findByUserIdAndUserTypeAndNotificationType(userId, userType, type);
+        
+        if (existing.isPresent()) {
+            return existing.get();
+        }
+        
+        // Create default preference (all enabled)
+        NotificationPreference newPref = NotificationPreference.builder()
+            .userId(userId)
+            .userType(userType)
+            .notificationType(type)
+            .inAppEnabled(true)
+            .emailEnabled(true)
+            .build();
+        
+        return preferenceRepo.save(newPref);
     }
 }

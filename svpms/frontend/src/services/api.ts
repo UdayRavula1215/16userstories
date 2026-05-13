@@ -102,7 +102,12 @@ export const notifAPI = {
   getAll: (p?: any) => api.get('/notifications', { params: p }),
   getUnreadCount: () => api.get('/notifications/unread-count'),
   markRead: (id: number) => api.patch(`/notifications/${id}/read`),
+  markUnread: (id: number) => api.patch(`/notifications/${id}/unread`), // US 13 AC #7
   markAllRead: () => api.patch('/notifications/read-all'),
+  // US 13 AC #10: Notification preferences
+  getPreferences: () => api.get('/notifications/preferences'),
+  updatePreferences: (preferences: any[]) => api.put('/notifications/preferences', preferences),
+  resetPreferences: () => api.post('/notifications/preferences/reset'),
 };
 
 // AUDIT

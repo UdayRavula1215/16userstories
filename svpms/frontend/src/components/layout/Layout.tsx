@@ -28,6 +28,7 @@ const NAV: NavItem[] = [
     label: "Purchase Orders",
   },
   { to: "/notifications", icon: "bi-bell-fill", label: "Notifications" },
+  { to: "/notifications/preferences", icon: "bi-gear-fill", label: "Notification Settings" },
   {
     to: "/audit-logs",
     icon: "bi-shield-check",

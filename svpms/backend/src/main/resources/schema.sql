@@ -242,6 +242,22 @@ CREATE TABLE IF NOT EXISTS notifications (
 );
 
 -- ============================================================================
+-- US 13 AC #10: Notification Preferences Table
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS notification_preferences (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT NOT NULL,
+    user_type VARCHAR(20) NOT NULL, -- USER or VENDOR
+    notification_type VARCHAR(50) NOT NULL,
+    in_app_enabled BOOLEAN DEFAULT TRUE,
+    email_enabled BOOLEAN DEFAULT TRUE,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY unique_user_type_notif (user_id, user_type, notification_type),
+    INDEX idx_user_prefs (user_id, user_type)
+);
+
+-- ============================================================================
 -- US 12 AC #10: Search Optimization Indexes
 -- ============================================================================
 -- These indexes improve search and filter performance for advanced filtering
